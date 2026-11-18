@@ -320,7 +320,7 @@ function viewColaboraciones(el, r){
 }
 
 /* ============================= OPORTUNIDADES ============================= */
-const OPP = { tab:"calls", agency:"", q:"", area:"", within:"", saved:false };
+const OPP = { tab:"calls", agency:"", q:"", area:"", within:"", saved:false, src:"" };
 const BM = { get(){ try { return JSON.parse(localStorage.getItem("uprcap:bookmarks") || "{}"); } catch { return {}; } },
              toggle(o){ const b = this.get(); if (b[o.id]) delete b[o.id]; else b[o.id] = o; try { localStorage.setItem("uprcap:bookmarks", JSON.stringify(b)); } catch {} return !!b[o.id]; } };
 function capacityAreas(){
@@ -369,7 +369,8 @@ async function drawCalls(areas){
   const top = [...areas.values()].filter(a => GRANTS_QUERIES[a.label]).sort((a,b) => b.people.length - a.people.length).slice(0, 12);
   $("oppBody").innerHTML = `<div class="notice" style="margin-bottom:14px">Convocatorias <b>abiertas o anunciadas</b> en <a href="https://www.grants.gov" target="_blank" rel="noopener">Grants.gov</a>, buscadas para las ${top.length} áreas donde la UPR tiene más capacidad. Los investigadores sugeridos salen de la evidencia (publicaciones y proyectos); verifica la elegibilidad en cada convocatoria.</div>
     <div class="filters"><input type="search" id="callQ" placeholder="Buscar convocatoria…" value="${esc(OPP.q)}">
-      <select id="callArea"><option value="">Área UPR</option>${top.map(a => `<option ${a.label === OPP.area ? "selected" : ""}>${esc(a.label)}</option>`).join("")}</select>
+      <select id="callArea"><option value="">Área UPR</option>${uniq([...top.map(a => a.label), ...CUSTOM.calls().flatMap(c => c.areas)]).map(l => `<option ${l === OPP.area ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+      <select id="callSrc"><option value="">Todas las fuentes</option><option value="gov" ${OPP.src === "gov" ? "selected" : ""}>Grants.gov (federal)</option><option value="own" ${OPP.src === "own" ? "selected" : ""}>Propias (SPIN, fundaciones, industria)</option></select>
       <select id="callWithin"><option value="">Fecha límite</option>${[["30","En 30 días"],["90","En 90 días"],["180","En 6 meses"]].map(([v,l]) => `<option value="${v}" ${v === OPP.within ? "selected" : ""}>${l}</option>`).join("")}</select>
       <label class="note"><input type="checkbox" id="callSaved" ${OPP.saved ? "checked" : ""}> Solo guardadas</label></div>
     <p class="note" id="callCount">Buscando convocatorias…</p><div class="card" style="padding:0" id="callList"></div>`;
@@ -380,30 +381,32 @@ async function drawCalls(areas){
       try { for (const o of await GRANTS.search(GRANTS_QUERIES[a.label])){ const c = CALLS.get(o.id) || CALLS.set(o.id, {...o, areas:[]}).get(o.id); if (!c.areas.includes(a.label)) c.areas.push(a.label); } }
       catch(e){ errors.push(e.message); }
     });
-    if (errors.length && !CALLS.size){ $("callCount").innerHTML = `<span style="color:#c0352f">No se pudo consultar Grants.gov: ${esc(errors[0])}</span>`; CALLS = null; return; }
+    if (errors.length && !CALLS.size){ CALLS = null; if (!CUSTOM.list.length){ $("callCount").innerHTML = `<span style="color:#c0352f">No se pudo consultar Grants.gov: ${esc(errors[0])}</span>`; return; } }
   }
   const draw = () => {
     const q = norm(OPP.q), now = new Date(), bm = BM.get();
-    let list = [...CALLS.values()].filter(c => (!OPP.area || c.areas.includes(OPP.area)) && (!q || norm(c.title + " " + c.agency + " " + c.number).includes(q)) && (!OPP.saved || bm[c.id]));
+    let list = [...(OPP.src === "own" ? [] : [...(CALLS?.values() || [])]), ...(OPP.src === "gov" ? [] : CUSTOM.calls())]
+      .filter(c => (!OPP.area || c.areas.includes(OPP.area)) && (!q || norm(c.title + " " + c.agency + " " + c.number + " " + (c.desc || "")).includes(q)) && (!OPP.saved || bm[c.id]));
     if (OPP.within){ const lim = Number(OPP.within) * 864e5; list = list.filter(c => { const d = GRANTS.date(c.closeDate); return d && d - now >= 0 && d - now <= lim; }); }
     list.sort((a,b) => (GRANTS.date(a.closeDate)?.getTime() ?? 9e15) - (GRANTS.date(b.closeDate)?.getTime() ?? 9e15));
     $("callCount").textContent = `${fmt(list.length)} convocatoria(s)`;
     $("callList").innerHTML = list.slice(0, 150).map(c => {
       const d = GRANTS.date(c.closeDate), days = d ? Math.ceil((d - now) / 864e5) : null;
-      const people = uniq(c.areas.flatMap(l => areas.get(l).people.slice(0, 3).map(p => p.R.orcid))).slice(0, 4).map(o => STATE.researchers.get(o));
+      const people = uniq(c.areas.flatMap(l => (areas.get(l)?.people || []).slice(0, 3).map(p => p.R.orcid))).slice(0, 4).map(o => STATE.researchers.get(o)).filter(Boolean);
       return `<div class="item"><div class="agency ${esc(GRANTS.badge(c))}">${esc(GRANTS.badge(c))}</div>
         <div><h3><a href="${esc(GRANTS.url(c))}" target="_blank" rel="noopener">${esc(c.title)}</a> <span class="note">(${esc(c.number)})</span></h3>
-          <div class="meta">${esc(c.agency)} · ${c.status === "forecasted" ? "Anunciada (pronóstico)" : "Abierta"}${c.openDate ? " desde " + esc(c.openDate) : ""}</div>
+          <div class="meta">${esc(c.agency)} · ${c.custom ? `${esc(c.sponsorType || "Otra fuente")} · ${esc(c.source)}${c.amount ? " · " + esc(c.amount) : ""}` : (c.status === "forecasted" ? "Anunciada (pronóstico)" : "Abierta")}${c.openDate ? " desde " + esc(c.openDate) : ""}</div>
           <div style="margin:6px 0">${c.areas.map(l => `<span class="tag">${esc(l)}</span>`).join("")}</div>
           <div class="meta">Investigadores UPR con capacidad: ${people.map(R => `<a href="#/investigador/${esc(R.orcid)}">${esc(fullName(R))}</a>`).join(", ") || "—"}</div></div>
         <div class="deadline ${days !== null && days <= 30 ? "soon" : ""}">Fecha límite<b>${d ? esc(c.closeDate) : (c.status === "forecasted" ? "Por anunciar" : "Continua / no indicada")}</b>${days !== null && days >= 0 ? `${days} día(s)` : ""}
           <div><button class="bm ${bm[c.id] ? "on" : ""}" data-bm="${esc(c.id)}" title="Guardar convocatoria" aria-label="Guardar">${bm[c.id] ? "★" : "☆"}</button></div>
           ${AUTH.isAdmin() ? `<div><button class="btn om-btn" data-mail="${esc(c.id)}" title="Borrador de correo para el equipo sugerido">✉ Preparar correo</button></div>${(() => { const L = OUTREACH.byOpp(c.id); return L.length ? `<div class="om-sent" title="Ver en Seguimiento → Envíos">✉ Enviado ${esc(new Date(L[0].created_at).toLocaleDateString("es"))} a ${fmt(uniq(L.flatMap(x => (x.recipients || []).map(r => r.orcid))).length)}</div>` : ""; })()}` : ""}</div></div>`; }).join("") || `<div class="empty"><b>No hay convocatorias que coincidan.</b></div>`;
-    $("callList").querySelectorAll("[data-mail]").forEach(b => b.onclick = () => openOutreach(CALLS.get(b.dataset.mail), areas));
-    $("callList").querySelectorAll("[data-bm]").forEach(b => b.onclick = () => { const on = BM.toggle(CALLS.get(b.dataset.bm)); b.classList.toggle("on", on); b.textContent = on ? "★" : "☆"; if (OPP.saved) draw(); });
+    $("callList").querySelectorAll("[data-mail]").forEach(b => b.onclick = () => openOutreach(findCall(b.dataset.mail), areas));
+    $("callList").querySelectorAll("[data-bm]").forEach(b => b.onclick = () => { const on = BM.toggle(findCall(b.dataset.bm)); b.classList.toggle("on", on); b.textContent = on ? "★" : "☆"; if (OPP.saved) draw(); });
   };
   $("callQ").addEventListener("input", e => { OPP.q = e.target.value; draw(); });
   $("callArea").addEventListener("input", e => { OPP.area = e.target.value; draw(); });
+  $("callSrc").addEventListener("input", e => { OPP.src = e.target.value; draw(); });
   $("callWithin").addEventListener("input", e => { OPP.within = e.target.value; draw(); });
   $("callSaved").addEventListener("input", e => { OPP.saved = e.target.checked; draw(); });
   draw();
@@ -467,6 +470,7 @@ function viewBuscar(el, r){
 /* ================================ ADMIN ================================ */
 function viewAdmin(){
   const n = STATE.researchers.size;
+  try { adminCustom(); } catch(e){ console.warn(e); }
   $("adminStatus").innerHTML = `<div><b>${fmt(n)}</b> <span class="note">investigadores</span></div>
     <div><b>${fmt(researchers().filter(R => R.sources.openalex?.author).length)}</b> <span class="note">con OpenAlex</span></div>
     <div><b>${fmt(researchers().filter(R => R.capacity?.funding_record?.total_awards).length)}</b> <span class="note">con fondos NIH/NSF</span></div>

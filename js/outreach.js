@@ -130,17 +130,20 @@ async function openOutreach(call, areas){
     const areasTxt = (ar.length ? ar : (call.areas || []).slice(0, 3)).join(", ").replace(/, ([^,]*)$/, " y $1");
     const greet = ch.length === 1 ? `Estimado(a) ${fullName(ch[0].R)}:` : "Estimados colegas:";
     const lines = [greet, "",
-      `Les comparto una oportunidad de financiamiento que se alinea con su experiencia en ${areasTxt}.`, "",
-      call.title, `Agencia: ${call.agency}`, `Número: ${call.number}`,
-      `Estado: ${call.status === "forecasted" ? "Anunciada (pronóstico; aún no abre)" : "Abierta"}${call.openDate ? `, publicada el ${call.openDate}` : ""}`,
+      `${ch.length === 1 ? "Le" : "Les"} comparto una oportunidad de financiamiento que se alinea con su experiencia en ${areasTxt}.`, "",
+      call.title, `Agencia: ${call.agency}`, ...(call.number ? [`Número: ${call.number}`] : []),
+      ...(call.custom ? [] : [`Estado: ${call.status === "forecasted" ? "Anunciada (pronóstico; aún no abre)" : "Abierta"}${call.openDate ? `, publicada el ${call.openDate}` : ""}`]),
       `Fecha límite: ${call.closeDate ? `${call.closeDate}${days !== null && days >= 0 ? ` (en ${days} días)` : ""}` : "no indicada; verifique en el anuncio"}`];
+    if (call.custom) lines.splice(lines.indexOf(`Agencia: ${call.agency}`), 1, `Financiador: ${call.agency}${call.sponsorType ? ` (${call.sponsorType})` : ""}`);
+    if (!D.ceiling && D.amountText) lines.push(`Monto: ${D.amountText}`);
     if (D.ceiling) lines.push(`Monto máximo por propuesta: $${Number(D.ceiling).toLocaleString("en-US")}${D.floor && D.floor > 1 ? ` (mínimo $${Number(D.floor).toLocaleString("en-US")})` : ""}`);
     if (D.costSharing === true) lines.push("Requiere pareo de fondos (cost sharing).");
     if (D.elig) lines.push(`Elegibilidad: ${D.elig}${D.elig.length >= 350 ? "…" : ""}`);
     if (D.desc) lines.push("", `Resumen: ${D.desc}${D.desc.length >= 900 ? "…" : ""}`);
-    lines.push("", `Anuncio completo: ${GRANTS.url(call)}`, "",
-      "Les identificamos, a partir de sus publicaciones y proyectos, como investigadores con capacidad en esta área. Si les interesa someter, con gusto les apoyamos en la planificación, la preparación del presupuesto y los documentos institucionales, la revisión de la propuesta y la coordinación de un equipo entre recintos.", "",
-      "Si desean conversar, respondan a este correo y coordinamos una reunión.", "",
+    lines.push("", ...(GRANTS.url(call) ? [`Anuncio completo: ${GRANTS.url(call)}`, ""] : []),
+      ch.length === 1 ? "Le identificamos, a partir de sus publicaciones y proyectos, como investigador(a) con capacidad en esta área. Si le interesa someter, con gusto le apoyamos en la planificación, la preparación del presupuesto y los documentos institucionales, la revisión de la propuesta y la coordinación de un equipo entre recintos."
+        : "Les identificamos, a partir de sus publicaciones y proyectos, como investigadores con capacidad en esta área. Si les interesa someter, con gusto les apoyamos en la planificación, la preparación del presupuesto y los documentos institucionales, la revisión de la propuesta y la coordinación de un equipo entre recintos.", "",
+      ch.length === 1 ? "Si desea conversar, responda a este correo y coordinamos una reunión." : "Si desean conversar, respondan a este correo y coordinamos una reunión.", "",
       "Saludos cordiales,", "", ...[sg.name, sg.title, sg.office, [sg.email, sg.phone].filter(Boolean).join(" · ")].filter(Boolean));
     return lines.join("\n");
   };
@@ -243,13 +246,15 @@ async function profileOpps(R, box){
   const hist = sent.length ? `<div class="notice" style="margin-bottom:12px"><b>Oportunidades ya enviadas (${fmt(sent.length)}):</b><ul>${sent.map(x => { const r = x.recipients.find(y => y.orcid === R.orcid);
     return `<li><a href="${esc(x.opp_url)}" target="_blank" rel="noopener">${esc(x.opp_title)}</a> · enviado el ${esc(new Date(x.created_at).toLocaleDateString("es"))} · <b>${esc(r?.status || "Sin respuesta")}</b></li>`; }).join("")}</ul><a href="#/seguimiento" onclick="SEG.tab='envios'">Ver en Seguimiento → Envíos</a></div>` : "";
   if (!sigs.length){ box.innerHTML = hist + `<p class="note">Aún no hay áreas de financiamiento inferidas para este perfil (requiere enriquecer con OpenAlex o tener proyectos NIH/NSF vinculados).</p>`; return; }
-  box.innerHTML = hist + `<p class="note">Convocatorias abiertas o anunciadas en <a href="https://www.grants.gov" target="_blank" rel="noopener">Grants.gov</a> para sus áreas: ${sigs.map(s => `<span class="tag ${s.validated ? "green" : "gold"}">${esc(s.capacity)}${s.validated ? " ✓" : ""}</span>`).join("")} ${SRC.inf}</p><p class="note" id="poSt">Buscando convocatorias…</p><div class="card" style="padding:0;box-shadow:none" id="poList"></div>`;
+  box.innerHTML = hist + `<p class="note">Convocatorias de <a href="https://www.grants.gov" target="_blank" rel="noopener">Grants.gov</a> y propias (SPIN, fundaciones, industria) para sus áreas: ${sigs.map(s => `<span class="tag ${s.validated ? "green" : "gold"}">${esc(s.capacity)}${s.validated ? " ✓" : ""}</span>`).join("")} ${SRC.inf}</p><p class="note" id="poSt">Buscando convocatorias…</p><div class="card" style="padding:0;box-shadow:none" id="poList"></div>`;
   const calls = new Map(), errors = [];
   await pool(sigs, 3, async s => {
     try { for (const o of await GRANTS.search(GRANTS_QUERIES[s.capacity])){ const c = calls.get(o.id) || calls.set(o.id, { ...o, areas: [] }).get(o.id); if (!c.areas.includes(s.capacity)) c.areas.push(s.capacity); } }
     catch(e){ errors.push(e.message); }
   });
   if (!document.body.contains(box)) return;
+  const mine = new Set(sigs.map(s => s.capacity));
+  for (const c of CUSTOM.calls()){ const a = c.areas.filter(l => mine.has(l)); if (a.length) calls.set(c.id, { ...c, areas: a }); }
   if (!calls.size){ $("poSt").innerHTML = errors.length ? `<span style="color:#c0352f">No se pudo consultar Grants.gov: ${esc(errors[0])}</span>` : "No hay convocatorias abiertas para estas áreas en este momento."; return; }
   const now = new Date(), list = [...calls.values()].sort((a, b) => (b.areas.length - a.areas.length) || ((GRANTS.date(a.closeDate)?.getTime() ?? 9e15) - (GRANTS.date(b.closeDate)?.getTime() ?? 9e15)));
   $("poSt").textContent = `${fmt(list.length)} convocatoria(s) · primero las que coinciden con más de sus áreas, luego por fecha límite.`;
@@ -259,7 +264,7 @@ async function profileOpps(R, box){
     const was = sent.filter(x => x.opp_id === String(c.id));
     return `<div class="item"><div class="agency ${esc(GRANTS.badge(c))}">${esc(GRANTS.badge(c))}</div>
       <div><h3><a href="${esc(GRANTS.url(c))}" target="_blank" rel="noopener">${esc(c.title)}</a> <span class="note">(${esc(c.number)})</span></h3>
-        <div class="meta">${esc(c.agency)} · ${c.status === "forecasted" ? "Anunciada (pronóstico)" : "Abierta"}${c.openDate ? " desde " + esc(c.openDate) : ""}</div>
+        <div class="meta">${esc(c.agency)} · ${c.custom ? `${esc(c.sponsorType || "Otra fuente")} · ${esc(c.source)}${c.amount ? " · " + esc(c.amount) : ""}` : (c.status === "forecasted" ? "Anunciada (pronóstico)" : "Abierta")}${c.openDate ? " desde " + esc(c.openDate) : ""}</div>
         <div style="margin:6px 0">${c.areas.map(l => `<span class="tag">${esc(l)}</span>`).join("")}</div></div>
       <div class="deadline ${days !== null && days <= 30 ? "soon" : ""}">Fecha límite<b>${d ? esc(c.closeDate) : (c.status === "forecasted" ? "Por anunciar" : "Continua / no indicada")}</b>${days !== null && days >= 0 ? `${days} día(s)` : ""}
         ${AUTH.isAdmin() ? `<div><button class="btn om-btn" data-pmail="${esc(c.id)}">✉ Preparar correo</button></div>${was.length ? `<div class="om-sent">✉ Enviado ${esc(new Date(was[0].created_at).toLocaleDateString("es"))}</div>` : ""}` : ""}</div></div>`; }).join("");

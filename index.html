@@ -270,6 +270,11 @@
     <div class="row"><button class="primary" id="fedBtn" type="button">Descargar fondos federales</button><span class="note" id="fedStatus"></span></div>
           </section>
           <section class="card">
+    <h2>Convocatorias propias <span class="src fund">Fundaciones · Industria · SPIN</span></h2>
+    <p class="note" style="margin-top:0">Fundaciones, industria, sociedades y cualquier otra fuente que no está en Grants.gov. Importa una exportación de <b>SPIN</b> (u otra base) en CSV o Excel, o añádelas a mano. Se emparejan con los profesores por área, aparecen en <a href="#/oportunidades">Oportunidades</a> y en el perfil de cada profesor, y admiten el borrador de correo y el registro de envíos.</p>
+    <div id="customBox"></div>
+          </section>
+          <section class="card">
     <h2>4. Paquete para VIVO</h2>
     <p class="note" style="margin-top:0">Baja el registro ORCID completo de cada profesor y genera un <b>.zip</b> con <code>vivo.ttl</code> (VIVO-ISF), CSV relacionales y datos originales. Si ya enriqueciste con OpenAlex, también incluye las áreas de investigación (<code>vivo:hasResearchArea</code> → topics de OpenAlex como <code>skos:Concept</code>) y el enlace al perfil de OpenAlex.</p>
     <div class="fields">
@@ -322,6 +327,7 @@
 <script src="js/people.js"></script>
 <script src="js/outreach.js"></script>
 <script src="js/otherfunding.js"></script>
+<script src="js/custom.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

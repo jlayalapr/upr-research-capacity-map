@@ -271,3 +271,5 @@ table.seg-table .seg-st{display:block;color:var(--muted);font-size:11px;min-heig
 .om-sent{margin-top:6px;font-size:11px;color:#0f766e;font-weight:600}
 .env-card .mini select{font-size:12px}
 .kpi.kpi-total{background:var(--navy);color:#fff} .kpi.kpi-total span{color:rgba(255,255,255,.8)}
+.agency.FUND{background:#7c3aed}.agency.IND{background:#0f766e}.agency.SOC{background:#b45309}.agency.PR{background:#be123c}.agency.FED,.agency.UNIV,.agency.INTL,.agency.OTRA{background:#475569}
+.agency.NPO{background:#1d4ed8}
