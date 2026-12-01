@@ -271,3 +271,11 @@ table.seg-table .seg-st{display:block;color:var(--muted);font-size:11px;min-heig
 .om-sent{margin-top:6px;font-size:11px;color:#0f766e;font-weight:600}
 .env-card .mini select{font-size:12px}
 .kpi.kpi-total{background:var(--navy);color:#fff} .kpi.kpi-total span{color:rgba(255,255,255,.8)}
+
+/* ---------- ensayos clínicos, fundaciones, elegibilidad ---------- */
+.agency.CT{background:#0e6b74} .agency.FDN{background:#5b3f9e}
+.pill.bad{color:#c0352f;border-color:currentColor}
+.elig-slot{margin-top:6px}
+.elig-box{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 12px;background:var(--card)}
+.elig-box ul{margin:6px 0 4px;padding-left:18px}
+.elig-box li{margin:2px 0}

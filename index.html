@@ -47,7 +47,7 @@
       <a class="cta" href="#/oportunidades"><span data-icon="target"></span>Identificar Oportunidades</a>
     </div>
   </div>
-  <p class="l-foot">Fuentes: ORCID · OpenAlex · NIH RePORTER · NSF Awards. Las capacidades y áreas de oportunidad son inferencias a partir de la evidencia.</p>
+  <p class="l-foot">Fuentes: ORCID · OpenAlex · NIH RePORTER · NSF Awards · ClinicalTrials.gov · NIH iCite · Grants.gov · fundaciones (IRS 990-PF). Las capacidades y áreas de oportunidad son inferencias a partir de la evidencia.</p>
 </div>
 
 <!-- ===================== ACCESO ===================== -->
@@ -85,6 +85,8 @@
       <a class="nav" href="#/proyectos" data-r="proyectos"><span data-icon="flask"></span>Proyectos</a>
       <a class="nav" href="#/fondos" data-r="fondos"><span data-icon="money"></span>Fondos federales</a>
       <a class="nav" href="#/publicaciones" data-r="publicaciones"><span data-icon="book"></span>Publicaciones</a>
+      <a class="nav" href="#/ensayos" data-r="ensayos"><span data-icon="pulse"></span>Ensayos clínicos</a>
+      <a class="nav" href="#/fundaciones" data-r="fundaciones"><span data-icon="building"></span>Fundaciones</a>
       <a class="nav" href="#/colaboraciones" data-r="colaboraciones"><span data-icon="users"></span>Colaboraciones</a>
       <a class="nav" href="#/oportunidades" data-r="oportunidades"><span data-icon="target"></span>Oportunidades</a>
       <a class="nav" href="#/analitica" data-r="analitica"><span data-icon="bars"></span>Analítica</a>
@@ -143,6 +145,8 @@
       <section class="view" data-view="publicaciones"></section>
       <section class="view" data-view="fondos"></section>
       <section class="view" data-view="seguimiento"></section>
+      <section class="view" data-view="ensayos"></section>
+      <section class="view" data-view="fundaciones"></section>
       <section class="view" data-view="analitica">
         <div id="analyticsTop"></div>
         <div class="card"><h2>Capacidades agregadas</h2>
@@ -236,6 +240,9 @@
       <div><b id="oRetry">0</b><span>reintentos</span></div>
     </div>
     <pre class="log" id="oalog"></pre>
+    <h3 style="margin-top:18px">Impacto relativo: NIH iCite <span class="src oa">iCite</span></h3>
+    <p class="note" style="margin-top:0">Añade el <b>Relative Citation Ratio (RCR)</b> a las publicaciones indexadas en PubMed: compara sus citas con las de su campo (1.0 = mediana de los artículos financiados por NIH). El PMID sale de OpenAlex; los trabajos descargados antes se completan con una consulta de lista (50 por página). iCite es abierto y no requiere clave. Ejecútalo después de «Enriquecer con OpenAlex».</p>
+    <div class="row"><button class="primary" id="icBtn" disabled>Calcular RCR con iCite</button><button id="icStop" disabled>Detener</button><span class="note" id="icStatus"></span></div>
           </section>
           <section class="card">
     <h2>3. Financiamiento: NIH RePORTER y NSF Awards <span class="src fund">NIH · NSF</span></h2>
@@ -268,6 +275,18 @@
     <h3 style="margin-top:18px">Todas las agencias federales <span class="src fund">USAspending.gov</span></h3>
     <p class="note" style="margin-top:0">Descarga todas las subvenciones federales otorgadas a la UPR (Educación, HHS/NIH, NSF, USDA, Commerce/NOAA, NASA, DoD, DOE, EPA, NEH y más) desde el año indicado arriba. USAspending no publica el nombre del investigador, así que estos fondos se muestran por institución, agencia y recinto en la sección «Fondos federales», sin vincularlos a profesores. Toma menos de un minuto y no requiere volver a publicar el harvest.</p>
     <div class="row"><button class="primary" id="fedBtn" type="button">Descargar fondos federales</button><span class="note" id="fedStatus"></span></div>
+    <h3 style="margin-top:18px">Ensayos clínicos <span class="src fund">ClinicalTrials.gov</span></h3>
+    <p class="note" style="margin-top:0">Descarga todos los estudios de ClinicalTrials.gov donde la UPR es patrocinador principal, colaborador o lugar de reclutamiento, y los vincula con los profesores por <b>nombre + afiliación UPR</b> (responsables del estudio e investigadores de los lugares UPR), con las mismas reglas que NIH y NSF. Los ambiguos no se asignan. Toma alrededor de un minuto y publica la versión al terminar.</p>
+    <div class="row"><button class="primary" id="ctBtn" type="button">Buscar ensayos clínicos</button><button id="ctStop" type="button" disabled>Detener</button><span class="note" id="ctStatus"></span></div>
+          </section>
+          <section class="card">
+    <h2>Fundaciones privadas <span class="src fund">IRS 990-PF</span></h2>
+    <p class="note" style="margin-top:0">Donativos de fundaciones privadas de los últimos 5 años contributivos, según las planillas del IRS (Form 990-PF Parte XV y Form 990 Anejo I) publicadas por <a href="https://funders.opengrants.io" target="_blank" rel="noopener">OpenGrants funder-graph</a>. Elige los <b>EIN de la UPR</b> (la UPR como instrumentalidad pública no rinde planilla 990, pero su fundación, sus fideicomisos y algunas unidades tienen EIN propio). Luego se buscan instituciones de educación superior sin fines de lucro de Puerto Rico en <a href="https://projects.propublica.org/nonprofits/" target="_blank" rel="noopener">ProPublica</a> para identificar fundaciones que las financian y aún no a la UPR (prospectos). Solo se cuentan donativos pagados. Requiere la versión publicada (Vercel) o <code>servidor.py</code>.</p>
+    <div class="row"><input type="search" id="fdnQ" placeholder="University of Puerto Rico, o un EIN" style="flex:1;min-width:220px"><button id="fdnFind" type="button">Buscar EIN</button><button id="fdnAdd" type="button">Añadir EIN</button></div>
+    <div id="fdnRes"></div>
+    <p class="note" style="margin:8px 0 4px"><b>EIN de la UPR que se consultarán:</b></p><div id="fdnSel"></div>
+    <div class="row" style="margin-top:10px"><button class="primary" id="fdnBtn" type="button">Descargar donativos y prospectos</button><button id="fdnStop" type="button" disabled>Detener</button></div>
+    <p class="note" id="fdnStatus"></p>
           </section>
           <section class="card">
     <h2>4. Paquete para VIVO</h2>
@@ -305,6 +324,9 @@
 <script src="js/sources/funding.js"></script>
 <script src="js/sources/grants.js"></script>
 <script src="js/sources/usaspending.js"></script>
+<script src="js/sources/ctgov.js"></script>
+<script src="js/sources/icite.js"></script>
+<script src="js/sources/foundations.js"></script>
 <script src="js/sources/registry.js"></script>
 <script src="js/capacity/lexicons.js"></script>
 <script src="js/capacity/funding.js"></script>
@@ -322,6 +344,9 @@
 <script src="js/people.js"></script>
 <script src="js/outreach.js"></script>
 <script src="js/otherfunding.js"></script>
+<script src="js/eligibility.js"></script>
+<script src="js/trials.js"></script>
+<script src="js/foundations.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

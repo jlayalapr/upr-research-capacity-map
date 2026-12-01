@@ -20,7 +20,7 @@ try { const s = JSON.parse(localStorage.getItem("uprcap:settings") || "{}"); if 
 function refreshCacheInfo(){ $("cacheInfo").textContent = `Caché local: ${CACHE.keys().length} entradas · ${CACHE.sizeKB()} KB`; }
 function updateButtons(){
   const has = STATE.researchers.size > 0, enriched = researchers().some(R => R.capacity), light = STORE.isLight();
-  $("oaBtn").disabled = !has || light; $("vivoBtn").disabled = !has; $("fundBtn").disabled = !has || light; $("dlCsv").disabled = !has; $("dlJson").disabled = !has;
+  $("oaBtn").disabled = !has || light; $("icBtn").disabled = !enriched || light; $("vivoBtn").disabled = !has; $("fundBtn").disabled = !has || light; $("dlCsv").disabled = !has; $("dlJson").disabled = !has;
   $("lightNote").hidden = !light;
   $("dlCap").disabled = !enriched;
   $("fundMode").textContent = Object.entries(FUND_MODE).filter(([,m]) => m).map(([k,m]) => `${k.toUpperCase()}: ${m === "proxy" ? "vía servidor.py" : "conexión directa"}`).join(" · ");
@@ -193,6 +193,27 @@ $("oaBtn").onclick = async () => {
 };
 $("oaStop").onclick = () => oaAbort?.abort();
 $("oaClear").onclick = () => { CACHE.clear(); refreshCacheInfo(); log("oalog", "Caché vaciada."); };
+
+/* ---------- 2b. Impacto relativo (NIH iCite) ---------- */
+let icAbort = null;
+$("icBtn").onclick = async () => {
+  const list = working().filter(R => R.sources.openalex?.works?.length), st = $("icStatus");
+  if (!list.length){ alert("Primero enriquece con OpenAlex."); return; }
+  OA_CFG.apiKey = $("oaKey").value.trim() || OA_CFG.apiKey;
+  icAbort = new AbortController(); $("icBtn").disabled = true; $("icStop").disabled = false;
+  try {
+    const r = await ICITE.run(list, icAbort.signal, (m) => st.textContent = m);
+    const people = list.filter(R => R.sources.icite?.with_rcr).length;
+    st.textContent = icAbort.signal.aborted ? "Detenido." : `✓ ${fmt(r.pmids)} publicaciones con PMID · ${fmt(r.withRcr)} con RCR · ${fmt(people)} investigador(es) con RCR. Publicando…`;
+    await persistAndRefresh();
+    if (!icAbort.signal.aborted) st.textContent = st.textContent.replace(" Publicando…", " Ya se ve en cada perfil y en Analítica.");
+  } catch(e){
+    st.textContent = icAbort.signal.aborted ? "Detenido." : e.budget ? "✗ Se agotó el presupuesto diario de OpenAlex al buscar los PMID; lo ya obtenido se conserva. Vuelve a intentarlo mañana o con una API key." : `✗ ${e.message}`;
+    if (!icAbort.signal.aborted) await persistAndRefresh();
+  }
+  finally { $("icBtn").disabled = false; $("icStop").disabled = true; }
+};
+$("icStop").onclick = () => icAbort?.abort();
 
 /* ---------- 3. Financiamiento (NIH RePORTER, NSF Awards) ---------- */
 $("fundBtn").onclick = async () => {

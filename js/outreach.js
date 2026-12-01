@@ -7,13 +7,14 @@
    ofrecimiento de apoyo. Se copia o se abre en Gmail / la app de correo.
    ===================================================================== */
 GRANTS.detail = async function(id, signal){
-  const key = `grants:detail:${id}`, c = CACHE.get(key);
+  const key = `grants:detail2:${id}`, c = CACHE.get(key);
   if (c.hit && Date.now() - (c.value.t || 0) < 24 * 3600e3) return c.value.d;
   const r = await fundFetch("grants", "/v1/api/fetchOpportunity", signal, { method: "POST", body: { opportunityId: Number(id) } });
   const D = r?.data || {}, s = D.synopsis || D.forecast || {};
   const text = h => { const el = document.createElement("div"); el.innerHTML = String(h || ""); return (el.textContent || "").replace(/\s+/g, " ").trim(); };
   const d = { desc: text(s.synopsisDesc || s.forecastDesc).slice(0, 900), ceiling: Number(s.awardCeiling) || null, floor: Number(s.awardFloor) || null,
     elig: text(s.applicantEligibilityDesc).slice(0, 350), types: (s.applicantTypes || []).map(t => t.description).slice(0, 4),
+    typeIds: (s.applicantTypes || []).map(t => ({ id: String(t.id ?? ""), description: t.description || "" })), eligText: text(s.applicantEligibilityDesc).slice(0, 4000),
     contact: text(s.agencyContactName), contactEmail: s.agencyContactEmail || "", response: s.responseDateStr || s.responseDate || "",
     costSharing: s.costSharing, instruments: (s.fundingInstruments || []).map(f => f.description) };
   CACHE.set(key, { t: Date.now(), d }, true);
@@ -56,11 +57,14 @@ const sigSet = s => { try { localStorage.setItem(SIGN_KEY, JSON.stringify(s)); }
 function outreachCandidates(call, areas){
   const seen = new Map();
   for (const l of call.areas || []) for (const p of (areas.get(l)?.people || [])){
-    const x = seen.get(p.R.orcid) || seen.set(p.R.orcid, { R: p.R, score: 0, validated: false, areas: [] }).get(p.R.orcid);
+    const x = seen.get(p.R.orcid) || seen.set(p.R.orcid, { R: p.R, score: 0, validated: false, areas: [], works: 0, last: null }).get(p.R.orcid);
     x.score = Math.max(x.score, p.conf || 0); x.validated ||= p.validated; if (!x.areas.includes(l)) x.areas.push(l);
+    x.works = Math.max(x.works, p.works || 0); if (p.last) x.last = Math.max(x.last || 0, p.last);
   }
+  for (const x of seen.values()) x.rec = recommendRole(x);
+  const rk = x => x.rec.role === "pi" ? 0 : x.rec.role === "team" ? 1 : 2;
   return [...seen.values()].sort((a, b) => (personType(a.R) === "docente" ? 0 : 1) - (personType(b.R) === "docente" ? 0 : 1)
-    || (b.validated ? 1 : 0) - (a.validated ? 1 : 0) || b.areas.length - a.areas.length || b.score - a.score);
+    || rk(a) - rk(b) || (b.validated ? 1 : 0) - (a.validated ? 1 : 0) || b.areas.length - a.areas.length || b.score - a.score);
 }
 
 async function openOutreach(call, areas){
@@ -73,6 +77,7 @@ async function openOutreach(call, areas){
     <div class="modal-head"><div><div class="crumbs">Preparar correo</div><h2>${esc(call.title)}</h2><p class="note">${esc(call.agency)} · ${esc(call.number)} · fecha límite ${esc(call.closeDate || "no indicada")}</p></div>
       <button class="btn ghost" id="omClose" aria-label="Cerrar">✕</button></div>
     <div class="modal-body">
+      <div id="omElig" class="elig-box note">Verificando la elegibilidad de la UPR en Grants.gov…</div>
       <h3>1. Equipo sugerido <span class="note">(${fmt(cands.length)} con capacidad en ${esc((call.areas || []).join(", "))})</span></h3>
       <label class="note"><input type="checkbox" id="omOthers"> Mostrar también «Otros por verificar»</label>
       <div id="omPeople" class="om-people"></div>
@@ -102,7 +107,7 @@ async function openOutreach(call, areas){
     $m("omPeople").innerHTML = !list.length ? `<p class="note">No hay docentes con capacidad en estas áreas${cands.length ? "; marca «Mostrar también Otros»" : ""}.</p>`
       : list.map(x => { const em = emailsOf(x.R);
         return `<label class="om-p"><input type="checkbox" data-o="${esc(x.R.orcid)}" ${sel.has(x.R.orcid) ? "checked" : ""}>
-          <span><b>${esc(fullName(x.R))}</b> <small>${esc(x.R.affiliation.campus)}${personType(x.R) === "otro" ? " · por verificar" : ""}${x.validated ? " · ✓ fondos previos en el área" : ""}</small><br>
+          <span><b>${esc(fullName(x.R))}</b> <small>${esc(x.R.affiliation.campus)}${personType(x.R) === "otro" ? " · por verificar" : ""}${x.validated ? " · ✓ fondos previos en el área" : ""}</small> ${recPill(x.rec)}<br>
           ${em.length ? `<small>${em.map(esc).join(", ")}</small>` : `<small class="warn-t">sin correo</small> <input type="text" class="om-addmail" data-mo="${esc(x.R.orcid)}" placeholder="añadir correo y Enter">`}</span></label>`; }).join("");
     $m("omPeople").querySelectorAll("[data-o]").forEach(cb => cb.onchange = () => { cb.checked ? sel.add(cb.dataset.o) : sel.delete(cb.dataset.o); drawTo(); if (!S.dirty) drawBody(); });
     $m("omPeople").querySelectorAll("[data-mo]").forEach(inp => {
@@ -179,8 +184,8 @@ async function openOutreach(call, areas){
   back.querySelectorAll("[data-sig]").forEach(i => i.addEventListener("input", () => { S.sig[i.dataset.sig] = i.value; sigSet(S.sig); if (!S.dirty) drawBody(); }));
   drawPeople(); drawTo(); drawBody();
   $m("omDetailSt").textContent = "· buscando detalles en Grants.gov…";
-  try { S.detail = await GRANTS.detail(call.id); $m("omDetailSt").textContent = ""; if (!S.dirty && document.body.contains(back)) drawBody(); }
-  catch(e){ $m("omDetailSt").textContent = "· no se pudieron traer los detalles; el mensaje incluye el enlace al anuncio."; }
+  try { S.detail = await GRANTS.detail(call.id); $m("omDetailSt").textContent = ""; if (document.body.contains(back)){ $m("omElig").outerHTML = eligBox(S.detail); if (!S.dirty) drawBody(); } }
+  catch(e){ $m("omDetailSt").textContent = "· no se pudieron traer los detalles; el mensaje incluye el enlace al anuncio."; const b = $m("omElig"); if (b) b.textContent = "No se pudo verificar la elegibilidad (sin detalles de Grants.gov). Revísala en el anuncio."; }
 }
 document.addEventListener("outreach:changed", () => { const n = parseHash().name; if (n === "oportunidades" || n === "seguimiento" || n === "investigador") route(); });
 
@@ -260,12 +265,13 @@ async function profileOpps(R, box){
     return `<div class="item"><div class="agency ${esc(GRANTS.badge(c))}">${esc(GRANTS.badge(c))}</div>
       <div><h3><a href="${esc(GRANTS.url(c))}" target="_blank" rel="noopener">${esc(c.title)}</a> <span class="note">(${esc(c.number)})</span></h3>
         <div class="meta">${esc(c.agency)} · ${c.status === "forecasted" ? "Anunciada (pronóstico)" : "Abierta"}${c.openDate ? " desde " + esc(c.openDate) : ""}</div>
-        <div style="margin:6px 0">${c.areas.map(l => `<span class="tag">${esc(l)}</span>`).join("")}</div></div>
+        <div style="margin:6px 0">${c.areas.map(l => `<span class="tag">${esc(l)}</span>`).join("")}</div>${eligSlot(c)}</div>
       <div class="deadline ${days !== null && days <= 30 ? "soon" : ""}">Fecha límite<b>${d ? esc(c.closeDate) : (c.status === "forecasted" ? "Por anunciar" : "Continua / no indicada")}</b>${days !== null && days >= 0 ? `${days} día(s)` : ""}
         ${AUTH.isAdmin() ? `<div><button class="btn om-btn" data-pmail="${esc(c.id)}">✉ Preparar correo</button></div>${was.length ? `<div class="om-sent">✉ Enviado ${esc(new Date(was[0].created_at).toLocaleDateString("es"))}</div>` : ""}` : ""}</div></div>`; }).join("");
+  bindEligSlots(box);
   box.querySelectorAll("[data-pmail]").forEach(b => b.onclick = () => {
     const c = calls.get(b.dataset.pmail);
-    const areas = new Map(c.areas.map(l => [l, { people: [{ R, conf: sig.get(l)?.confidence || 0, validated: !!sig.get(l)?.validated }] }]));
+    const areas = new Map(c.areas.map(l => [l, { people: [{ R, conf: sig.get(l)?.confidence || 0, validated: !!sig.get(l)?.validated, works: sig.get(l)?.supporting_works || 0, last: sig.get(l)?.last_year || null }] }]));
     openOutreach(c, areas);
   });
 }

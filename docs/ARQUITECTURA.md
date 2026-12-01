@@ -135,3 +135,26 @@ Un proyecto que no es de la UPR nunca se vincula. **Limitación:** si otra perso
 **Acceso.** Hay dos niveles: consulta (contraseña genérica) y administración (usuario y contraseña). En modo local (`APP_CONFIG.backend = "local"`) **no hay verificación real**, y la pantalla lo advierte. Las contraseñas **no se escriben en el código**; se configurarán en Supabase (siguiente fase), donde se verifican en el servidor.
 
 **Foto de portada.** Coloca una imagen en `img/hero.jpg` y se mostrará en lugar de la ilustración.
+
+## Ensayos clínicos (js/sources/ctgov.js, js/trials.js)
+
+- **Descarga:** ClinicalTrials.gov API v2 (con CORS), todos los estudios donde «University of Puerto Rico» / «Universidad de Puerto Rico» es patrocinador principal, colaborador o lugar (`upr_role`: sponsor | collaborator | site).
+- **Vinculación:** por nombre con las reglas de NIH/NSF (`matchPerson`), usando los responsables del estudio con afiliación UPR y los investigadores de los lugares UPR. Los ambiguos no se asignan. Se guarda en `R.sources.ctgov.trials`.
+- **Lista institucional:** `STATE.fundingTotals.ctgov` (se publica en `summary.funding`, que el servidor conserva por clave). Vista `#/ensayos` y bloque en Perfil → Proyectos.
+
+## Impacto relativo: NIH iCite (js/sources/icite.js)
+
+- El PMID viene de OpenAlex (`ids.pmid` → `w.pmid`). Los trabajos descargados antes se completan con una consulta de lista a OpenAlex (50 por página).
+- iCite `/api/pubs` en lotes de 200 → `w.rcr` (los provisionales quedan sin RCR). Resumen por persona en `R.sources.icite` (mediana, promedio, % con RCR ≥ 1). Se borra al volver a enriquecer con OpenAlex.
+
+## Elegibilidad y roles sugeridos (js/eligibility.js)
+
+- `checkEligibility()`: compara los tipos de solicitante y el texto de elegibilidad de Grants.gov con el perfil de la UPR (pública, Puerto Rico, HSI). Resultados: eligible | potential | ineligible | unknown, con las frases que lo justifican. Nunca convierte información faltante en un «sí».
+- `recommendRole()`: PI sugerido (≥4 publicaciones del área y una en los últimos 3 años, o fondos previos en el área) | equipo (≥2) | evidencia limitada. Umbrales en `REC_RULES`.
+
+## Fundaciones privadas (js/sources/foundations.js, js/foundations.js)
+
+- OpenGrants funder-graph (página de recipiente por EIN) y ProPublica Nonprofit Explorer, **solo vía el intermediario** (`/proxy/fg`, `/proxy/pp`, rol admin).
+- El administrador elige los EIN de la UPR (fundación, fideicomisos, unidades). Solo donativos pagados de los últimos 5 años contributivos, con su nivel de vínculo (A–D, U) y el id de la planilla. Nunca se suman a los fondos federales.
+- Prospectos: fundaciones que dieron a instituciones de educación superior sin fines de lucro de Puerto Rico (NTEE B40–B43, B50) y no a la UPR; el propósito se cruza con las reglas de financiamiento para sugerir áreas e investigadores.
+- Se publica en `STATE.fundingTotals.foundations`. Vista `#/fundaciones`.

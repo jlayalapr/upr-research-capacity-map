@@ -20,6 +20,11 @@ const SOURCE_REGISTRY = [
   {id:"infoed",     label:"InfoEd",                  kind:"funding",       status:"planned", role:"Propuestas y adjudicaciones institucionales"},
   {id:"nih",        label:"NIH RePORTER",            kind:"funding",       status:"active",  role:"Proyectos NIH financiados (vínculo por nombre + institución UPR)", harvest:(y,s,p) => NIH.harvest(y,s,p)},
   {id:"nsf",        label:"NSF Awards",              kind:"funding",       status:"active",  role:"Proyectos NSF financiados (vínculo por nombre + institución UPR)", harvest:(y,s,p) => NSF.harvest(y,s,p)},
+  {id:"usaspending",label:"USAspending.gov",         kind:"funding",       status:"active",  role:"Subvenciones federales de todas las agencias a la UPR (institucional, sin vínculo a profesores)"},
+  {id:"ctgov",      label:"ClinicalTrials.gov",      kind:"clinical",      status:"active",  role:"Ensayos clínicos con participación UPR (vínculo por nombre + afiliación UPR)"},
+  {id:"icite",      label:"NIH iCite",               kind:"bibliometric",  status:"active",  role:"Relative Citation Ratio (RCR) de las publicaciones con PMID"},
+  {id:"grantsgov",  label:"Grants.gov",              kind:"opportunities", status:"active",  role:"Convocatorias abiertas y anunciadas; elegibilidad de la UPR por reglas"},
+  {id:"foundations",label:"OpenGrants · ProPublica", kind:"funding",       status:"active",  role:"Donativos de fundaciones privadas (IRS 990-PF / 990 Anejo I) y prospectos"},
   {id:"scopus",     label:"Scopus",                  kind:"bibliographic", status:"planned", role:"Métricas y producción (requiere licencia/API key)"},
   {id:"wos",        label:"Web of Science",          kind:"bibliographic", status:"planned", role:"Métricas y producción (requiere licencia/API key)"},
 ];

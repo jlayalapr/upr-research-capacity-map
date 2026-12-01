@@ -220,21 +220,21 @@ function viewInvestigador(el, r){
           <dt>${icon("pulse")}</dt><dd>${esc(actLabel(P?.activity?.status))}${(P?.activity?.flags||[]).map(f => ` · ${esc(actLabel(f))}`).join("")}<small>Actividad</small></dd>
           <dt>${icon("link")}</dt><dd><a href="https://orcid.org/${esc(R.orcid)}" target="_blank" rel="noopener">${esc(R.orcid)}</a><small>ORCID</small></dd></dl>
         ${m ? `<div class="tiles" style="margin-top:14px;grid-template-columns:repeat(2,1fr)"><div class="tile"><b>${fmt(m.publications)}</b><span>Publicaciones</span></div><div class="tile"><b>${fmt(m.citations)}</b><span>Citas</span></div>
-          <div class="tile"><b>${fmt(m.h_index)}</b><span>Índice h</span></div><div class="tile"><b>${money$(P?.funding_record?.total_amount || 0)}</b><span>Fondos NIH/NSF</span></div></div>` : ""}
+          <div class="tile"><b>${fmt(m.h_index)}</b><span>Índice h</span></div><div class="tile"><b>${money$(P?.funding_record?.total_amount || 0)}</b><span>Fondos NIH/NSF</span></div>${R.sources.icite?.with_rcr ? `<div class="tile" title="Relative Citation Ratio (NIH iCite) de ${R.sources.icite.with_rcr} artículo(s) con PMID. 1.0 = mediana de los artículos financiados por NIH en su campo."><b>${R.sources.icite.median_rcr.toFixed(2)}</b><span>RCR mediano</span></div><div class="tile"><b>${R.sources.icite.above_1}%</b><span>Artículos con RCR ≥ 1</span></div>` : ""}</div>` : ""}
         ${R.discrepancies?.length ? `<div class="disc">Hay ${R.discrepancies.length} diferencia(s) entre ORCID y OpenAlex. <a href="#/investigador/${esc(R.orcid)}/fuentes">Ver</a></div>` : ""}
       </div></div>`;
   } else if (tab === "proyectos"){
-    const drawP = () => { box.innerHTML = fundingBlock(R) + (P?.funding_record?.total_awards ? `<h3>Resumen</h3>${trackBlock(P)}` : "") + otherFundingBlock(R); };
+    const drawP = () => { box.innerHTML = fundingBlock(R) + (P?.funding_record?.total_awards ? `<h3>Resumen</h3>${trackBlock(P)}` : "") + trialsBlock(R) + otherFundingBlock(R); };
     drawP();
     if (!FEDERAL.data && (R.sources.orcid_funding || R.sources.openalex?.funding_ack)) FEDERAL.load().then(() => { USA_INDEX = null; if (document.body.contains(box)) drawP(); }).catch(() => {});
   } else if (tab === "publicaciones"){
     const works = oa?.works || [];
     if (!works.length){ box.innerHTML = `<p class="note">${oa ? "Sin publicaciones vinculadas en OpenAlex." : "Aún no se ha consultado OpenAlex."}</p>`; return; }
     let order = "recent", shown = 50;
-    const draw = () => { const s = [...works].sort(order === "recent" ? (a,b) => (b.year||0) - (a.year||0) : (a,b) => b.cited_by_count - a.cited_by_count);
+    const draw = () => { const s = [...works].sort(order === "recent" ? (a,b) => (b.year||0) - (a.year||0) : order === "rcr" ? (a,b) => (b.rcr ?? -1) - (a.rcr ?? -1) : (a,b) => b.cited_by_count - a.cited_by_count);
       box.querySelector("#pubList").innerHTML = s.slice(0, shown).map(pubItem).join("");
       box.querySelector("#pubMore").hidden = shown >= s.length; };
-    box.innerHTML = `<div class="filters"><span class="seg" id="pubSeg"><button data-o="recent" class="on">Más recientes</button><button data-o="cited">Más citadas</button></span>
+    box.innerHTML = `<div class="filters"><span class="seg" id="pubSeg"><button data-o="recent" class="on">Más recientes</button><button data-o="cited">Más citadas</button>${works.some(w => typeof w.rcr === "number") ? `<button data-o="rcr" title="Relative Citation Ratio (NIH iCite)">Mayor RCR</button>` : ""}</span>
       <span class="note">${fmt(works.length)} publicaciones analizadas${oa.works_truncated ? ` de ${fmt(oa.works_total)}` : ""} ${SRC.oa}</span></div><ul class="pubs" id="pubList"></ul><button id="pubMore" class="btn" style="margin-top:10px">Mostrar más</button>`;
     box.querySelector("#pubSeg").onclick = e => { const b = e.target.closest("button"); if (!b) return; order = b.dataset.o; box.querySelectorAll("#pubSeg button").forEach(x => x.classList.toggle("on", x === b)); draw(); };
     box.querySelector("#pubMore").onclick = () => { shown += 50; draw(); };
@@ -327,7 +327,7 @@ function capacityAreas(){
   const areas = new Map();
   for (const R of sys().list) for (const f of (R.capacity?.funding_signals || [])){
     const A = areas.get(f.capacity) || areas.set(f.capacity, {label:f.capacity, agencies:f.agencies, people:[], campuses:new Map()}).get(f.capacity);
-    A.people.push({R, conf:f.confidence, validated:!!f.validated});
+    A.people.push({R, conf:f.confidence, validated:!!f.validated, works:f.supporting_works || 0, last:f.last_year || null});
     for (const c of campusOf(R)) A.campuses.set(c, (A.campuses.get(c)||0) + 1);
   }
   for (const A of areas.values()) A.people.sort((x,y) => (y.validated?1:0) - (x.validated?1:0) || y.conf - x.conf);
@@ -367,7 +367,7 @@ function drawAreas(areas){
 let CALLS = null, CALLS_KEY = "";
 async function drawCalls(areas){
   const top = [...areas.values()].filter(a => GRANTS_QUERIES[a.label]).sort((a,b) => b.people.length - a.people.length).slice(0, 12);
-  $("oppBody").innerHTML = `<div class="notice" style="margin-bottom:14px">Convocatorias <b>abiertas o anunciadas</b> en <a href="https://www.grants.gov" target="_blank" rel="noopener">Grants.gov</a>, buscadas para las ${top.length} áreas donde la UPR tiene más capacidad. Los investigadores sugeridos salen de la evidencia (publicaciones y proyectos); verifica la elegibilidad en cada convocatoria.</div>
+  $("oppBody").innerHTML = `<div class="notice" style="margin-bottom:14px">Convocatorias <b>abiertas o anunciadas</b> en <a href="https://www.grants.gov" target="_blank" rel="noopener">Grants.gov</a>, buscadas para las ${top.length} áreas donde la UPR tiene más capacidad. Los investigadores sugeridos salen de la evidencia (publicaciones y proyectos). «Verificar elegibilidad» lee los tipos de solicitante y el texto de elegibilidad que publica Grants.gov y los compara con el perfil de la UPR (institución pública de educación superior en Puerto Rico, HSI); nunca convierte información faltante en un «sí».</div>
     <div class="filters"><input type="search" id="callQ" placeholder="Buscar convocatoria…" value="${esc(OPP.q)}">
       <select id="callArea"><option value="">Área UPR</option>${top.map(a => `<option ${a.label === OPP.area ? "selected" : ""}>${esc(a.label)}</option>`).join("")}</select>
       <select id="callWithin"><option value="">Fecha límite</option>${[["30","En 30 días"],["90","En 90 días"],["180","En 6 meses"]].map(([v,l]) => `<option value="${v}" ${v === OPP.within ? "selected" : ""}>${l}</option>`).join("")}</select>
@@ -395,11 +395,12 @@ async function drawCalls(areas){
         <div><h3><a href="${esc(GRANTS.url(c))}" target="_blank" rel="noopener">${esc(c.title)}</a> <span class="note">(${esc(c.number)})</span></h3>
           <div class="meta">${esc(c.agency)} · ${c.status === "forecasted" ? "Anunciada (pronóstico)" : "Abierta"}${c.openDate ? " desde " + esc(c.openDate) : ""}</div>
           <div style="margin:6px 0">${c.areas.map(l => `<span class="tag">${esc(l)}</span>`).join("")}</div>
-          <div class="meta">Investigadores UPR con capacidad: ${people.map(R => `<a href="#/investigador/${esc(R.orcid)}">${esc(fullName(R))}</a>`).join(", ") || "—"}</div></div>
+          <div class="meta">Investigadores UPR con capacidad: ${people.map(R => `<a href="#/investigador/${esc(R.orcid)}">${esc(fullName(R))}</a>`).join(", ") || "—"}</div>${eligSlot(c)}</div>
         <div class="deadline ${days !== null && days <= 30 ? "soon" : ""}">Fecha límite<b>${d ? esc(c.closeDate) : (c.status === "forecasted" ? "Por anunciar" : "Continua / no indicada")}</b>${days !== null && days >= 0 ? `${days} día(s)` : ""}
           <div><button class="bm ${bm[c.id] ? "on" : ""}" data-bm="${esc(c.id)}" title="Guardar convocatoria" aria-label="Guardar">${bm[c.id] ? "★" : "☆"}</button></div>
           ${AUTH.isAdmin() ? `<div><button class="btn om-btn" data-mail="${esc(c.id)}" title="Borrador de correo para el equipo sugerido">✉ Preparar correo</button></div>${(() => { const L = OUTREACH.byOpp(c.id); return L.length ? `<div class="om-sent" title="Ver en Seguimiento → Envíos">✉ Enviado ${esc(new Date(L[0].created_at).toLocaleDateString("es"))} a ${fmt(uniq(L.flatMap(x => (x.recipients || []).map(r => r.orcid))).length)}</div>` : ""; })()}` : ""}</div></div>`; }).join("") || `<div class="empty"><b>No hay convocatorias que coincidan.</b></div>`;
     $("callList").querySelectorAll("[data-mail]").forEach(b => b.onclick = () => openOutreach(CALLS.get(b.dataset.mail), areas));
+    bindEligSlots($("callList"));
     $("callList").querySelectorAll("[data-bm]").forEach(b => b.onclick = () => { const on = BM.toggle(CALLS.get(b.dataset.bm)); b.classList.toggle("on", on); b.textContent = on ? "★" : "☆"; if (OPP.saved) draw(); });
   };
   $("callQ").addEventListener("input", e => { OPP.q = e.target.value; draw(); });
@@ -422,7 +423,9 @@ function viewAnalitica(){
       <div class="kpi">${icon("book")}<b>${fmt(S.uniqueWorks)}</b><span>Publicaciones únicas analizadas</span></div>
       <div class="kpi">${icon("cite")}<b>${fmt(cites)}</b><span>Citas (OpenAlex)</span></div>
       <div class="kpi">${icon("pulse")}<b>${S.list.length ? Math.round(100*active/S.list.length) : 0}%</b><span>Investigadores activos</span></div></div>
-    ${coverageNote(S)}
+    ${coverageNote(S)}${(() => { const I = S.list.map(R => R.sources.icite).filter(x => x?.with_rcr); if (!I.length) return "";
+      const med = I.map(x => x.median_rcr).sort((a,b) => a-b)[Math.floor(I.length/2)], n = I.reduce((s,x) => s + x.with_rcr, 0), hi = I.filter(x => x.median_rcr >= 1).length;
+      return `<div class="notice" style="margin-bottom:16px"><b>Impacto relativo (NIH iCite):</b> ${fmt(n)} artículos con Relative Citation Ratio de ${fmt(I.length)} investigadores · RCR mediano típico por investigador: <b>${med.toFixed(2)}</b> · ${fmt(hi)} investigador(es) (${Math.round(100*hi/I.length)}%) con RCR mediano ≥ 1.0 (la mediana de los artículos financiados por NIH en su campo). <small>Solo cuenta artículos indexados en PubMed; los de los últimos ~2 años aún no tienen RCR.</small></div>`; })()}
     <div class="grid2"><div class="card"><h2>Fondos por instituto / programa ${SRC.fund}</h2><div id="anUnits"></div></div>
       <div class="card"><h2>Fondos por recinto</h2><div id="anCampus"></div></div></div>
     <div class="grid2 even" style="margin:16px 0"><div class="card"><h2>Publicaciones por recinto</h2><div id="anPubs"></div></div>
@@ -470,8 +473,11 @@ function viewAdmin(){
   $("adminStatus").innerHTML = `<div><b>${fmt(n)}</b> <span class="note">investigadores</span></div>
     <div><b>${fmt(researchers().filter(R => R.sources.openalex?.author).length)}</b> <span class="note">con OpenAlex</span></div>
     <div><b>${fmt(researchers().filter(R => R.capacity?.funding_record?.total_awards).length)}</b> <span class="note">con fondos NIH/NSF</span></div>
+    ${STATE.fundingTotals?.ctgov ? `<div><b>${fmt(STATE.fundingTotals.ctgov.count)}</b> <span class="note">ensayos clínicos</span></div>` : ""}
+    ${STATE.fundingTotals?.foundations ? `<div><b>${fmt(STATE.fundingTotals.foundations.grants.length)}</b> <span class="note">donativos de fundaciones</span></div>` : ""}
     <div class="note">Copia de trabajo: <b>${esc(working().length ? `${STATE.scope || STATE.label} (${fmt(working().length)})` : "—")}</b> · Versión publicada: <b>${esc(STORE.published ? `${STORE.published.label} (${fmt(STORE.published.count)})` : "—")}</b> · Guardado: ${STORE.savedAt ? esc(new Date(STORE.savedAt).toLocaleString("es")) : "nunca"} · Almacenamiento: ${APP_CONFIG.backend === "local" ? "este navegador (IndexedDB)" : "base de datos Supabase"}${STORE.isLight() ? " · viendo la versión publicada" : ""}</div>`;
   updateButtons();
+  if (typeof drawFdnSel === "function") drawFdnSel();
 }
 
 /* ================================ ENRUTADOR ================================ */

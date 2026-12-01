@@ -8,10 +8,13 @@ Servidor local del UPR Research Capacity Map.
   3. Se abre http://localhost:8000 automáticamente.
 
 - Sirve los archivos de la aplicación.
-- Reenvía SOLO a estos dos servicios (no es un proxy abierto):
+- Reenvía SOLO a estos servicios (no es un proxy abierto):
     /proxy/nih/...  -> https://api.reporter.nih.gov/...
     /proxy/nsf/...  -> https://api.nsf.gov/...
     /proxy/grants/... -> https://api.grants.gov/...
+    /proxy/usa/...    -> https://api.usaspending.gov/...
+    /proxy/fg/...     -> https://funders.opengrants.io/...   (fundaciones)
+    /proxy/pp/...     -> https://projects.propublica.org/... (ProPublica Nonprofit Explorer)
 - Escucha solo en 127.0.0.1 (no es accesible desde otras computadoras).
 Requiere solo Python 3.8+ (biblioteca estándar).
 """
@@ -19,7 +22,8 @@ import http.server, socketserver, urllib.request, urllib.error, os, sys, webbrow
 
 PORT = int(os.environ.get("PORT", "8000"))
 ROOT = os.path.dirname(os.path.abspath(__file__))
-UPSTREAM = {"nih": "https://api.reporter.nih.gov", "nsf": "https://api.nsf.gov", "grants": "https://api.grants.gov", "usa": "https://api.usaspending.gov"}
+UPSTREAM = {"nih": "https://api.reporter.nih.gov", "nsf": "https://api.nsf.gov", "grants": "https://api.grants.gov", "usa": "https://api.usaspending.gov",
+            "fg": "https://funders.opengrants.io", "pp": "https://projects.propublica.org"}
 MAX_BODY = 1_000_000
 
 
