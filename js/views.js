@@ -300,6 +300,7 @@ function drawPrj(){
 /* ============================ COLABORACIONES ============================ */
 function viewColaboraciones(el, r){
   const q = r.q.get("q"); if (q){ $("q").value = q; renderQuery(q); }
+  drawCoauthorNet($("netBox"));
   const S = sys(), box = $("collabExtra");
   if (!S.list.some(R => R.capacity?.collaboration)){ box.innerHTML = ""; return; }
   const pairs = new Map(), campusPair = new Map(), ext = new Map();
@@ -396,7 +397,7 @@ async function drawCalls(areas){
       const d = GRANTS.date(c.closeDate), days = d ? Math.ceil((d - now) / 864e5) : null;
       const people = uniq(c.areas.flatMap(l => (areas.get(l)?.people || []).slice(0, 3).map(p => p.R.orcid))).slice(0, 4).map(o => STATE.researchers.get(o)).filter(Boolean);
       return `<div class="item"><div class="agency ${esc(GRANTS.badge(c))}">${esc(GRANTS.badge(c))}</div>
-        <div><h3><a href="${esc(GRANTS.url(c))}" target="_blank" rel="noopener">${esc(c.title)}</a> <span class="note">(${esc(c.number)})</span></h3>
+        <div><h3><a href="#/convocatoria/${encodeURIComponent(c.id)}">${esc(c.title)}</a> <span class="note">${c.number ? `(${esc(c.number)})` : ""}</span>${GRANTS.url(c) ? ` <a class="note" href="${esc(GRANTS.url(c))}" target="_blank" rel="noopener" title="Anuncio oficial">↗</a>` : ""}</h3>
           <div class="meta">${esc(c.agency)} · ${c.custom ? `${esc(c.sponsorType || "Otra fuente")} · ${esc(c.source)}${c.amount ? " · " + esc(c.amount) : ""}` : (c.status === "forecasted" ? "Anunciada (pronóstico)" : "Abierta")}${c.openDate ? " desde " + esc(c.openDate) : ""}</div>
           <div style="margin:6px 0">${c.areas.map(l => `<span class="tag">${esc(l)}</span>`).join("")}</div>
           <div class="meta">Investigadores UPR con capacidad: ${people.map(R => `<a href="#/investigador/${esc(R.orcid)}">${esc(fullName(R))}</a>`).join(", ") || "—"}</div>${c.custom ? "" : eligSlot(c)}</div>
@@ -513,7 +514,7 @@ function route(){
   if (!AUTH.canView()){ location.replace(`#/acceso?next=${encodeURIComponent(location.hash)}`); return; }
   showScreen("app");
   document.querySelectorAll("#views > .view").forEach(v => v.hidden = v.dataset.view !== r.name);
-  document.querySelectorAll(".side a.nav").forEach(a => a.classList.toggle("on", a.dataset.r === (r.name === "investigador" ? "investigadores" : r.name === "buscar" ? "" : r.name)));
+  document.querySelectorAll(".side a.nav").forEach(a => a.classList.toggle("on", a.dataset.r === ({ investigador: "investigadores", buscar: "", convocatoria: "oportunidades", publicacion: "publicaciones" }[r.name] ?? r.name)));
   $("app").classList.remove("nav-open");
   $("userName").textContent = AUTH.isAdmin() ? "Administrador" : "Visitante";
   document.querySelectorAll('.side a.nav[data-r="seguimiento"], .side a.nav[data-r="crm"]').forEach(a => a.hidden = !AUTH.isAdmin());

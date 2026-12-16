@@ -291,3 +291,14 @@ table.seg-table .seg-st{display:block;color:var(--muted);font-size:11px;min-heig
 .crm-card small{color:var(--muted)}
 .stage{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
 .stage.s0,.khead.s0{color:#475569}.stage.s1,.khead.s1{color:#b45309}.stage.s2,.khead.s2{color:#1d4ed8}.stage.s3,.khead.s3{color:#7c3aed}.stage.s4,.khead.s4{color:#0f766e}.stage.s5,.khead.s5{color:#c0352f}.stage.s6,.khead.s6{color:#64748b}
+/* detalle de convocatoria / publicación, red */
+.cv-head{margin-bottom:16px}.cv-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.cv-grid{grid-template-columns:1fr}}
+.cv-sub{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.cv-person{padding:10px 0;border-bottom:1px solid var(--line)}.cv-person:last-child{border-bottom:none}
+.cv-ev{margin:4px 0 0;padding-left:18px;font-size:13px}
+.cv-dl{display:grid;grid-template-columns:110px 1fr;gap:8px 12px;margin:0}.cv-dl dt{color:var(--muted)}.cv-dl dd{margin:0}
+.agency.sm{width:auto;height:auto;padding:3px 9px;border-radius:8px;font-size:12px;display:inline-block}
+.net-wrap svg{background:var(--card);border-radius:12px}
+.net-e line{stroke:#9fb3c8;opacity:.55}.net-n text{font-size:11px;fill:var(--ink)}
+svg.dim .net-n g:not(.hi){opacity:.18}svg.dim .net-e line:not(.hi){opacity:.06}svg .net-e line.hi{stroke:var(--s1);opacity:.9}

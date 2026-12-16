@@ -272,7 +272,7 @@ async function profileOpps(R, box){
     const d = GRANTS.date(c.closeDate), days = d ? Math.ceil((d - now) / 864e5) : null;
     const was = sent.filter(x => x.opp_id === String(c.id));
     return `<div class="item"><div class="agency ${esc(GRANTS.badge(c))}">${esc(GRANTS.badge(c))}</div>
-      <div><h3><a href="${esc(GRANTS.url(c))}" target="_blank" rel="noopener">${esc(c.title)}</a> <span class="note">(${esc(c.number)})</span></h3>
+      <div><h3><a href="#/convocatoria/${encodeURIComponent(c.id)}">${esc(c.title)}</a> <span class="note">${c.number ? `(${esc(c.number)})` : ""}</span>${GRANTS.url(c) ? ` <a class="note" href="${esc(GRANTS.url(c))}" target="_blank" rel="noopener" title="Anuncio oficial">↗</a>` : ""}</h3>
         <div class="meta">${esc(c.agency)} · ${c.custom ? `${esc(c.sponsorType || "Otra fuente")} · ${esc(c.source)}${c.amount ? " · " + esc(c.amount) : ""}` : (c.status === "forecasted" ? "Anunciada (pronóstico)" : "Abierta")}${c.openDate ? " desde " + esc(c.openDate) : ""}</div>
         <div style="margin:6px 0">${c.areas.map(l => `<span class="tag">${esc(l)}</span>`).join("")}</div>${c.custom ? "" : eligSlot(c)}</div>
       <div class="deadline ${days !== null && days <= 30 ? "soon" : ""}">Fecha límite<b>${d ? esc(c.closeDate) : (c.status === "forecasted" ? "Por anunciar" : "Continua / no indicada")}</b>${days !== null && days >= 0 ? `${days} día(s)` : ""}

@@ -193,7 +193,7 @@ async function drawPubs(rows){
   box.innerHTML = !top.length ? `<p class="note">Sin publicaciones.</p>` : `<ol class="pubs">${top.map(w => { const m = meta.get(w.id) || {};
     const url = m.doi ? `https://doi.org/${String(m.doi).replace(/^https?:\/\/doi.org\//, "")}` : `https://openalex.org/${w.id}`;
     const auth = w.orcids.map(o => STATE.researchers.get(o)).filter(Boolean);
-    return `<li><a href="${esc(url)}" target="_blank" rel="noopener"><b>${esc(m.title || w.id)}</b></a>
+    return `<li><a href="#/publicacion/${esc(w.id)}"><b>${esc(m.title || w.id)}</b></a> <a class="note" href="${esc(url)}" target="_blank" rel="noopener" title="Abrir (DOI)">↗</a>
       <div class="m">${w.year || "s.f."}${w.venue ? " · " + esc(w.venue) : ""} · <b>${fmt(w.cites)} citas</b>${w.oa ? ' · <span class="pill">Acceso abierto</span>' : ""}</div>
       <div class="m">${auth.map(R => `<a href="#/investigador/${esc(R.orcid)}">${esc(fullName(R))}</a>`).join(", ")}</div></li>`; }).join("")}</ol>`;
 }
