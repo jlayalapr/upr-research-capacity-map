@@ -281,3 +281,13 @@ table.seg-table .seg-st{display:block;color:var(--muted);font-size:11px;min-heig
 .elig-box{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 12px;background:var(--card)}
 .elig-box ul{margin:6px 0 4px;padding-left:18px}
 .elig-box li{margin:2px 0}
+/* CRM */
+.kanban{display:grid;grid-template-columns:repeat(7,minmax(190px,1fr));gap:10px;overflow-x:auto;padding-bottom:6px}
+.kcol{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px;min-height:120px}
+.kcol.over{outline:2px dashed var(--s1)}
+.khead{font-weight:700;font-size:13px;padding:4px 6px 8px;display:flex;justify-content:space-between}
+.khead span{opacity:.6}
+.crm-card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;cursor:grab;display:grid;gap:3px;font-size:13px}
+.crm-card small{color:var(--muted)}
+.stage{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
+.stage.s0,.khead.s0{color:#475569}.stage.s1,.khead.s1{color:#b45309}.stage.s2,.khead.s2{color:#1d4ed8}.stage.s3,.khead.s3{color:#7c3aed}.stage.s4,.khead.s4{color:#0f766e}.stage.s5,.khead.s5{color:#c0352f}.stage.s6,.khead.s6{color:#64748b}

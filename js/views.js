@@ -172,7 +172,7 @@ function drawInv(){
 }
 
 /* =============================== PERFIL =============================== */
-const PTABS = [["resumen","Resumen"],["proyectos","Proyectos"],["publicaciones","Publicaciones"],["capacidades","Capacidades"],["colaboraciones","Colaboraciones"],["oportunidades","Oportunidades"],["fuentes","Fuentes y evidencia"]];
+const PTABS = [["resumen","Resumen"],["proyectos","Proyectos"],["publicaciones","Publicaciones"],["capacidades","Capacidades"],["colaboraciones","Colaboraciones"],["oportunidades","Oportunidades"],["fuentes","Fuentes y evidencia"],["crm","CRM"]];
 function summaryText(R){
   const P = R.capacity, m = R.sources.openalex?.metrics, out = [];
   if (!P) return "Aún no hay evidencia bibliográfica ni de financiamiento vinculada a este perfil.";
@@ -203,7 +203,7 @@ function viewInvestigador(el, r){
       <div class="actions">${mail ? `<a class="btn gold" href="mailto:${esc(mail)}">${icon("mail")}Contactar</a>` : `<span class="btn" aria-disabled="true" title="Sin correo público en ORCID" style="opacity:.5">${icon("mail")}Sin correo público</span>`}
         <a class="btn" href="https://orcid.org/${esc(R.orcid)}" target="_blank" rel="noopener">ORCID</a>
         ${oa?.author ? `<a class="btn" href="https://openalex.org/${esc(oa.author.id)}" target="_blank" rel="noopener">OpenAlex</a>` : ""}</div></div>
-      <nav class="ptabs">${PTABS.map(([k,l]) => `<a href="#/investigador/${esc(R.orcid)}/${k}" class="${k === tab ? "on" : ""}">${l}</a>`).join("")}</nav>
+      <nav class="ptabs">${PTABS.filter(t => t[0] !== "crm" || AUTH.isAdmin()).map(([k,l]) => `<a href="#/investigador/${esc(R.orcid)}/${k}" class="${k === tab ? "on" : ""}">${l}</a>`).join("")}</nav>
       <div id="ptab"></div></div>`;
   const box = $("ptab");
   if (tab === "resumen"){
@@ -248,6 +248,8 @@ function viewInvestigador(el, r){
       <p class="note">Recintos UPR: ${C.upr_campuses.map(c => `${esc(c.campus)} (${c.works})`).join(" · ") || "—"}<br>Colaboración internacional: ${Math.round(C.international.share*100)}% de los trabajos · ${C.frequency.mean_coauthors} coautores en promedio</p></div></div>`;
   } else if (tab === "oportunidades"){
     profileOpps(R, box);
+  } else if (tab === "crm" && AUTH.isAdmin()){
+    profileCRM(R, box);
   } else {
     box.innerHTML = tabFicha(R) + tabEvidence(R);
   }
@@ -400,9 +402,10 @@ async function drawCalls(areas){
           <div class="meta">Investigadores UPR con capacidad: ${people.map(R => `<a href="#/investigador/${esc(R.orcid)}">${esc(fullName(R))}</a>`).join(", ") || "—"}</div>${c.custom ? "" : eligSlot(c)}</div>
         <div class="deadline ${days !== null && days <= 30 ? "soon" : ""}">Fecha límite<b>${d ? esc(c.closeDate) : (c.status === "forecasted" ? "Por anunciar" : "Continua / no indicada")}</b>${days !== null && days >= 0 ? `${days} día(s)` : ""}
           <div><button class="bm ${bm[c.id] ? "on" : ""}" data-bm="${esc(c.id)}" title="Guardar convocatoria" aria-label="Guardar">${bm[c.id] ? "★" : "☆"}</button></div>
-          ${AUTH.isAdmin() ? `<div><button class="btn om-btn" data-mail="${esc(c.id)}" title="Borrador de correo para el equipo sugerido">✉ Preparar correo</button></div>${(() => { const L = OUTREACH.byOpp(c.id); return L.length ? `<div class="om-sent" title="Ver en Seguimiento → Envíos">✉ Enviado ${esc(new Date(L[0].created_at).toLocaleDateString("es"))} a ${fmt(uniq(L.flatMap(x => (x.recipients || []).map(r => r.orcid))).length)}</div>` : ""; })()}` : ""}</div></div>`; }).join("") || `<div class="empty"><b>No hay convocatorias que coincidan.</b></div>`;
+          ${AUTH.isAdmin() ? `<div><button class="btn om-btn" data-mail="${esc(c.id)}" title="Borrador de correo para el equipo sugerido">✉ Preparar correo</button></div><div><button class="btn om-btn" data-prop="${esc(c.id)}" title="Crear una propuesta en el CRM">＋ Propuesta</button></div>${(() => { const L = OUTREACH.byOpp(c.id); return L.length ? `<div class="om-sent" title="Ver en Seguimiento → Envíos">✉ Enviado ${esc(new Date(L[0].created_at).toLocaleDateString("es"))} a ${fmt(uniq(L.flatMap(x => (x.recipients || []).map(r => r.orcid))).length)}</div>` : ""; })()}` : ""}</div></div>`; }).join("") || `<div class="empty"><b>No hay convocatorias que coincidan.</b></div>`;
     $("callList").querySelectorAll("[data-mail]").forEach(b => b.onclick = () => openOutreach(findCall(b.dataset.mail), areas));
     bindEligSlots($("callList"));
+    $("callList").querySelectorAll("[data-prop]").forEach(b => b.onclick = () => proposalFromCall(findCall(b.dataset.prop)));
     $("callList").querySelectorAll("[data-bm]").forEach(b => b.onclick = () => { const on = BM.toggle(findCall(b.dataset.bm)); b.classList.toggle("on", on); b.textContent = on ? "★" : "☆"; if (OPP.saved) draw(); });
   };
   $("callQ").addEventListener("input", e => { OPP.q = e.target.value; draw(); });
@@ -506,14 +509,14 @@ function route(){
   if (!r.name) return showScreen("landing");
   if (r.name === "acceso") return showGate(r.q.get("admin") ? "admin" : "viewer", r.q.get("next"));
   if (!ROUTES[r.name]){ location.hash = "#/inicio"; return; }
-  if ((r.name === "admin" || r.name === "seguimiento") && !AUTH.isAdmin()){ location.replace(`#/acceso?admin=1&next=${encodeURIComponent("#/" + r.name)}`); return; }
+  if ((r.name === "admin" || r.name === "seguimiento" || r.name === "crm") && !AUTH.isAdmin()){ location.replace(`#/acceso?admin=1&next=${encodeURIComponent("#/" + r.name)}`); return; }
   if (!AUTH.canView()){ location.replace(`#/acceso?next=${encodeURIComponent(location.hash)}`); return; }
   showScreen("app");
   document.querySelectorAll("#views > .view").forEach(v => v.hidden = v.dataset.view !== r.name);
   document.querySelectorAll(".side a.nav").forEach(a => a.classList.toggle("on", a.dataset.r === (r.name === "investigador" ? "investigadores" : r.name === "buscar" ? "" : r.name)));
   $("app").classList.remove("nav-open");
   $("userName").textContent = AUTH.isAdmin() ? "Administrador" : "Visitante";
-  { const sg = document.querySelector('.side a.nav[data-r="seguimiento"]'); if (sg) sg.hidden = !AUTH.isAdmin(); }
+  document.querySelectorAll('.side a.nav[data-r="seguimiento"], .side a.nav[data-r="crm"]').forEach(a => a.hidden = !AUTH.isAdmin());
   $("userRole").textContent = AUTH.isAdmin() ? "Harvest y actualización" : "Acceso de consulta";
   $("userAv").textContent = AUTH.isAdmin() ? "A" : "V";
   $("dataStamp").textContent = STORE.savedAt ? `Datos: ${new Date(STORE.savedAt).toLocaleDateString("es")}` : "";

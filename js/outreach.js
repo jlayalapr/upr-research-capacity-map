@@ -219,7 +219,8 @@ function drawEnvios(box){
             <button class="btn ghost env-del" title="Borrar este registro">Borrar</button></div>
           <table class="mini" style="margin-top:8px"><thead><tr><th>Persona</th><th>Recinto</th><th>Correo</th><th>Respuesta</th></tr></thead><tbody>
           ${rec.map(r => `<tr><td><a href="#/investigador/${esc(r.orcid)}">${esc(r.name)}</a></td><td>${esc(r.campus || "")}</td><td>${r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : "—"}</td>
-            <td><select class="env-st" data-o="${esc(r.orcid)}">${RESP.map(s => `<option ${s === (r.status || "Sin respuesta") ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></td></tr>`).join("")}</tbody></table>
+            <td><select class="env-st" data-o="${esc(r.orcid)}">${RESP.map(s => `<option ${s === (r.status || "Sin respuesta") ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
+              ${["Interesado","Reunión coordinada","Sometió propuesta"].includes(r.status) ? ` <button class="btn ghost env-prop" data-o="${esc(r.orcid)}" title="Crear propuesta en el CRM">＋ Propuesta</button>` : ""}</td></tr>`).join("")}</tbody></table>
           <label class="note">Nota <input type="text" class="env-note" value="${esc(x.note || "")}" style="width:100%" placeholder="p. ej., reunión el 20/11; equipo con Mayagüez"></label><small class="env-msg note"></small></div>`; }).join("");
     $("envList").querySelectorAll(".env-card").forEach(card => {
       const id = card.dataset.id, msg = card.querySelector(".env-msg");
@@ -230,6 +231,9 @@ function drawEnvios(box){
         try { await OUTREACH.update(id, recipients, card.querySelector(".env-note").value); msg.textContent = "✓ guardado"; }
         catch(e){ msg.textContent = `✗ ${e.message}`; } };
       card.querySelectorAll(".env-st, .env-note").forEach(i => i.addEventListener("change", save));
+      card.querySelectorAll(".env-prop").forEach(b => b.onclick = () => { const x = OUTREACH.list.find(y => y.id === id);
+        openProposal({ title: x.opp_title, sponsor: x.agency, opp_id: x.opp_id, opp_number: x.opp_number, opp_url: x.opp_url, deadline: x.close_date, pi_orcid: b.dataset.o,
+          campus: STATE.researchers.get(b.dataset.o)?.affiliation.campus || "", stage: x.recipients.find(r => r.orcid === b.dataset.o)?.status === "Sometió propuesta" ? "Sometida" : "Preparando" }); });
       card.querySelector(".env-del").onclick = async () => { if (!confirm("¿Borrar este registro de envío?")) return; try { await OUTREACH.del(id); draw(); } catch(e){ msg.textContent = `✗ ${e.message}`; } };
     });
   };
@@ -272,8 +276,9 @@ async function profileOpps(R, box){
         <div class="meta">${esc(c.agency)} · ${c.custom ? `${esc(c.sponsorType || "Otra fuente")} · ${esc(c.source)}${c.amount ? " · " + esc(c.amount) : ""}` : (c.status === "forecasted" ? "Anunciada (pronóstico)" : "Abierta")}${c.openDate ? " desde " + esc(c.openDate) : ""}</div>
         <div style="margin:6px 0">${c.areas.map(l => `<span class="tag">${esc(l)}</span>`).join("")}</div>${c.custom ? "" : eligSlot(c)}</div>
       <div class="deadline ${days !== null && days <= 30 ? "soon" : ""}">Fecha límite<b>${d ? esc(c.closeDate) : (c.status === "forecasted" ? "Por anunciar" : "Continua / no indicada")}</b>${days !== null && days >= 0 ? `${days} día(s)` : ""}
-        ${AUTH.isAdmin() ? `<div><button class="btn om-btn" data-pmail="${esc(c.id)}">✉ Preparar correo</button></div>${was.length ? `<div class="om-sent">✉ Enviado ${esc(new Date(was[0].created_at).toLocaleDateString("es"))}</div>` : ""}` : ""}</div></div>`; }).join("");
+        ${AUTH.isAdmin() ? `<div><button class="btn om-btn" data-pmail="${esc(c.id)}">✉ Preparar correo</button></div><div><button class="btn om-btn" data-pprop="${esc(c.id)}">＋ Propuesta</button></div>${was.length ? `<div class="om-sent">✉ Enviado ${esc(new Date(was[0].created_at).toLocaleDateString("es"))}</div>` : ""}` : ""}</div></div>`; }).join("");
   bindEligSlots(box);
+  box.querySelectorAll("[data-pprop]").forEach(b => b.onclick = () => proposalFromCall(calls.get(b.dataset.pprop), R.orcid));
   box.querySelectorAll("[data-pmail]").forEach(b => b.onclick = () => {
     const c = calls.get(b.dataset.pmail);
     const areas = new Map(c.areas.map(l => [l, { people: [{ R, conf: sig.get(l)?.confidence || 0, validated: !!sig.get(l)?.validated, works: sig.get(l)?.supporting_works || 0, last: sig.get(l)?.last_year || null }] }]));
