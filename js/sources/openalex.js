@@ -10,7 +10,7 @@ const OA_BASE = "https://api.openalex.org";
 // sin key ≈ US$0.10/día, con key gratuita ≈ US$1/día. Consultas de un solo registro: gratis;
 // listas/filtros ≈ US$0.0001; búsquedas por texto ≈ US$0.001. El parámetro mailto ya no se usa.
 const OA_CFG = { apiKey: "", maxWorks: 500, nameCandidates: false };
-const OA_SELECT = "id,doi,title,publication_year,publication_date,type,primary_location,cited_by_count,authorships,topics,primary_topic,keywords,open_access,abstract_inverted_index,language,awards,funders";
+const OA_SELECT = "id,doi,title,publication_year,publication_date,type,primary_location,cited_by_count,authorships,topics,primary_topic,keywords,open_access,abstract_inverted_index,language,awards,funders,ids";
 const MAX_AUTHORS_STORED = 60;     // autores por trabajo que se guardan (artículos de consorcio tienen miles)
 const BIG_TEAM = 100;              // trabajos con más autores no cuentan para la red de colaboración
 
@@ -25,6 +25,8 @@ function oaUrl(path, params={}){
   return u.toString();
 }
 
+/** PMID de PubMed desde ids de OpenAlex ("https://pubmed.ncbi.nlm.nih.gov/123") → "123", o null. */
+const pmidOf = ids => { const m = /(\d+)\/?$/.exec(String(ids?.pmid || "")); return m ? m[1] : null; };
 function compactInst(i){ return i ? {id:shortId(i.id), name:i.display_name||"", ror:i.ror||"", cc:i.country_code||"", type:i.type||""} : null; }
 function compactTopic(t){
   return t ? { id:shortId(t.id), name:t.display_name||"", score:t.score ?? null, count:t.count ?? null,
@@ -56,7 +58,7 @@ function compactWork(w, selfIds){
   const keep = auths.filter((a,i) => i < MAX_AUTHORS_STORED || selfIds.has(shortId(a.author?.id)));
   const src = w.primary_location?.source;
   return {
-    id: shortId(w.id), doi: normDoi(w.doi), title: w.title || w.display_name || "",
+    id: shortId(w.id), doi: normDoi(w.doi), pmid: pmidOf(w.ids), title: w.title || w.display_name || "",
     year: w.publication_year || null, date: w.publication_date || "", type: w.type || "",
     source: src ? {id:shortId(src.id), name:src.display_name||"", issn_l:src.issn_l||"", type:src.type||""} : null,
     cited_by_count: w.cited_by_count || 0,
@@ -167,6 +169,7 @@ const OPENALEX = {
       src.funding_ack = summarizeAcknowledged(w.items);
     }
     R.sources.openalex = src;
+    delete R.sources.icite;   // el RCR se recalcula con iCite sobre los trabajos nuevos
     R.discrepancies = compareSources(R);
     return R;
   },

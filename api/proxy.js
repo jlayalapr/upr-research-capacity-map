@@ -2,6 +2,7 @@
 // Reenvía SOLO a los servicios permitidos y exige una sesión válida emitida por Supabase:
 //   nih, nsf  → rol admin (se usan durante el harvest)
 //   grants    → cualquier sesión (visitante o admin)
+//   usa, fg, pp → rol admin (fondos federales y fundaciones)
 // La URL y la clave de Supabase son las PUBLICABLES (las mismas que usa el navegador).
 const SUPABASE_URL = process.env.SUPABASE_URL || "https://zqgvadsakaluvxohrlka.supabase.co";
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || "sb_publishable_frAej55K7p7K_qj_GTPIlw_kdx699B_";
@@ -10,6 +11,8 @@ const UPSTREAM = {
   nsf:    { base: "https://api.nsf.gov",          role: "admin" },
   grants: { base: "https://api.grants.gov",       role: "viewer" },
   usa:    { base: "https://api.usaspending.gov",  role: "admin" },
+  fg:     { base: "https://funders.opengrants.io", role: "admin" },   // fundaciones (páginas HTML de recipientes)
+  pp:     { base: "https://projects.propublica.org", role: "admin" }, // ProPublica Nonprofit Explorer (EIN y comparables)
 };
 const MAX_BODY = 1_000_000;
 

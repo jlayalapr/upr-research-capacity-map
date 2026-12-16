@@ -144,7 +144,7 @@ function tabFicha(R){
 function pubItem(w){
   const url = w.doi ? `https://doi.org/${w.doi}` : `https://openalex.org/${w.id}`;
   return `<li><a href="${esc(url)}" target="_blank" rel="noopener">${esc(w.title || "(sin título)")}</a>
-    <div class="m">${esc([w.year, w.source?.name, w.type].filter(Boolean).join(" · "))} · ${fmt(w.cited_by_count)} citas
+    <div class="m">${esc([w.year, w.source?.name, w.type].filter(Boolean).join(" · "))} · ${fmt(w.cited_by_count)} citas${typeof rcrLabel === "function" && rcrLabel(w) ? ` · <span title="Relative Citation Ratio (NIH iCite): 1.0 = mediana de NIH en su campo">${esc(rcrLabel(w))}</span>` : ""}
     ${w.oa?.is_oa ? ` · <b>Open Access</b> (${esc(w.oa.status)})` : ""}${w.primary_topic ? ` · ${esc(w.primary_topic.name)}` : ""} · ${oaLink(w.id)}</div></li>`;
 }
 function collabList(list){
