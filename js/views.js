@@ -478,6 +478,7 @@ function viewBuscar(el, r){
 function viewAdmin(){
   const n = STATE.researchers.size;
   try { adminCustom(); } catch(e){ console.warn(e); }
+  try { adminUsers(); } catch(e){ console.warn(e); }
   $("adminStatus").innerHTML = `<div><b>${fmt(n)}</b> <span class="note">investigadores</span></div>
     <div><b>${fmt(researchers().filter(R => R.sources.openalex?.author).length)}</b> <span class="note">con OpenAlex</span></div>
     <div><b>${fmt(researchers().filter(R => R.capacity?.funding_record?.total_awards).length)}</b> <span class="note">con fondos NIH/NSF</span></div>
